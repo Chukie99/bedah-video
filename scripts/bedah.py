@@ -107,6 +107,53 @@ def visual_changes(path, out_dir, fps=2, diff_threshold=12.0):
             merged.append(c)
     return merged, files
 
+
+def code_fingerprint(sample_files, fps=2):
+    """Sidik jari render kode dari deret diff antar-sample:
+    frame statis persis, dissolve bertahap, gerakan halus konstan.
+    Skor dugaan Python/Pillow-ffmpeg vs Remotion vs editor manual."""
+    try:
+        from PIL import Image
+    except ImportError:
+        return {}
+    diffs=[]; prev=None
+    for f in sample_files:
+        px=list(Image.open(f).convert("L").resize((96,54)).getdata())
+        if prev is not None:
+            diffs.append(sum(abs(a-b) for a,b in zip(px,prev))/len(px))
+        prev=px
+    if not diffs: return {}
+    n=len(diffs)
+    statis=sum(1 for d in diffs if d<0.5)/n
+    kecil=sum(1 for d in diffs if 0.5<=d<6)/n
+    sedang=sum(1 for d in diffs if 6<=d<20)/n
+    besar=sum(1 for d in diffs if d>=20)/n
+    # dissolve: rentetan diff sedang berurutan >=3 sample
+    rentet=maks=0
+    for d in diffs:
+        rentet=rentet+1 if 2<=d<25 else 0
+        maks=max(maks,rentet)
+    skor={"python_pillow_ffmpeg":0,"remotion":0,"editor_manual":0}
+    alasan=[]
+    if statis>0.25:
+        skor["python_pillow_ffmpeg"]+=2; alasan.append(f"{statis:.0%} sample nyaris statis persis (gambar diam digerakkan kode)")
+    if maks>=3:
+        skor["python_pillow_ffmpeg"]+=2; skor["remotion"]+=1
+        alasan.append(f"dissolve bertahap {maks/fps:.1f} dtk (crossfade programatik)")
+    if kecil>0.35:
+        skor["python_pillow_ffmpeg"]+=1; skor["remotion"]+=2
+        alasan.append(f"{kecil:.0%} gerakan kecil halus konstan (pan/zoom/easing kode)")
+    if besar>0.08:
+        skor["editor_manual"]+=2; alasan.append(f"{besar:.0%} lompatan visual besar (hard cut editor)")
+    if statis<0.05 and kecil<0.2:
+        skor["editor_manual"]+=1; alasan.append("hampir tidak ada frame statis")
+    urut=sorted(skor.items(),key=lambda x:-x[1])
+    return {"sample_statis":round(statis,3),"gerakan_kecil":round(kecil,3),
+      "perubahan_sedang":round(sedang,3),"lompatan_besar":round(besar,3),
+      "dissolve_terpanjang_dtk":round(maks/fps,1),
+      "skor_dugaan":skor,"dugaan_terkuat":urut[0][0],"alasan":alasan,
+      "catatan":"skor sidik jari visual, bukan vonis; metadata platform sudah dibuang"}
+
 def palette(frame_paths, n=6):
     try:
         from PIL import Image
@@ -287,14 +334,14 @@ def main():
         "perubahan_visual_per_menit":
             round(len(changes) / duration * 60, 1) if duration else 0,
         "palet_warna": pal, "audio": audio,
+        "sidik_jari_kode": code_fingerprint(sample_files),
         "contact_sheet": str(out / "contact-sheet.jpg") if sheet_ok else None,
     }
 
     if args.asr and astream:
         asr_script = Path(__file__).parent / "asr.py"
-        import os
-        env_py = os.environ.get("WHISPER_PYTHON")
-        candidates = ([Path(env_py)] if env_py else []) + [Path(sys.executable)]
+        candidates = [Path.home() / "workspace/tmp-render/venv-whisper/bin/python",
+                      Path.home() / "workspace/tools/venv-vs/bin/python"]
         py = next((str(c) for c in candidates if c.exists()), sys.executable)
         env = {k: v for k, v in os.environ.items()
                if "proxy" not in k.lower()}
@@ -347,6 +394,7 @@ def main():
                           report["perubahan_visual_per_menit"],
                       "palet": pal,
                       "alat": report["alat_produksi"]["bukti"],
+                      "sidik_jari_kode": report["sidik_jari_kode"],
                       "asr_ok": report.get("asr", {}).get("ok")},
                      indent=1, ensure_ascii=False))
 

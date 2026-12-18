@@ -20,7 +20,7 @@ metadata:
 
 Tujuan: dari satu file video, hasilkan (1) peta shot per shot, (2) bedah
 hook/ritme/teks/suara, (3) dugaan alat produksi **berbukti + tingkat
-keyakinan**, (4) resep tiru ulang yang bisa dieksekusi,
+keyakinan**, (4) resep tiru ulang yang bisa dieksekusi di pipeline kita,
 (5) catatan QC. Mekanisme dan teknik yang ditiru, bukan aset orang.
 
 Prinsip keras:
@@ -36,11 +36,11 @@ Prinsip keras:
 ## Langkah 1 — Jalankan skrip bedah
 
 ```bash
-python3 scripts/bedah.py VIDEO.mp4 --asr --lang id
+python3 ~/workspace/custom-skills/bedah-video/scripts/bedah.py VIDEO.mp4 --asr --lang id
 ```
 
 - `--threshold` sensitivitas deteksi cut (default 0.35). Animasi flat
-  dengan perubahan gambar halus (kartun flat, slide) sering butuh 0.2-0.25;
+  dengan perubahan gambar halus (Bangla, slide) sering butuh 0.2-0.25;
   video kamera goyang butuh 0.4-0.5. Kalau jumlah shot terasa salah
   (cek contact sheet), ulangi dengan threshold lain dan catat yang dipakai.
 - `--asr` transkrip faster-whisper medium (venv-whisper lokal, offline).
@@ -114,14 +114,14 @@ per lapisan: visual, gerak, suara, edit akhir.
 
 ## Langkah 5 — Resep tiru ulang
 
-Tulis resep yang bisa langsung dieksekusi, bukan esai:
+Tulis resep yang bisa langsung dieksekusi pipeline kita, bukan esai:
 - Spesifikasi: resolusi, fps, durasi, jumlah shot, median shot.
 - Formula hook + struktur narasi (detik per bagian, titik payoff).
 - Gaya visual: palet (dari report), font/teks, zona aman, jenis gerakan.
 - Suara: jenis narasi, kecepatan kata/menit, musik/SFX, level target.
-- Alat setara yang tersedia: mis. Remotion / Python PIL, TTS lokal/cloud,
-  editor subtitle — dan yang **tidak** bisa ditiru sebut terus terang +
-  penggantinya.
+- Alat kita yang setara: mis. Remotion Bangla / Python PIL / HyperFrames,
+  Charon/Edge TTS, subtitle gaya B — dan yang **tidak** bisa kita tiru
+  (mis. AI video region-block) sebut terus terang + penggantinya.
 - Yang diubah agar bukan jiplakan: topik, karakter, kalimat, aset sendiri.
 
 ## Langkah 6 — QC
@@ -135,7 +135,7 @@ ekspresi/karakter berubah tidak konsisten, payoff telat.
 
 Ringkas, urutan: (1) ini video apa + angka kunci (durasi, shot, ritme),
 (2) hook & struktur, (3) bikinnya pakai apa + keyakinan + bukti terkuat,
-(4) resep tiru ulang, (5) cacat/QC. Tampilkan contact sheet.
+(4) resep tiru versi kita, (5) cacat/QC. Tampilkan contact sheet.
 Detail shot per shot ada di report.md — jangan tempel semua ke chat.
 
 ## Batas jujur
@@ -146,3 +146,12 @@ Detail shot per shot ada di report.md — jangan tempel semua ke chat.
 - Dugaan alat dari file unduhan platform selalu lebih lemah daripada file
   asli. Katakan sumber file-nya.
 - Satu video = satu contoh. Pola gaya kreator butuh bedah beberapa video.
+
+## Target: tiru semuanya
+Bedah wajib sampai resep yang bisa dieksekusi ulang: gaya gambar, palet,
+komposisi, gerakan kamera/elemen, transisi, ritme cut, teks/subtitle,
+suara/narasi/musik/SFX, dan alat produksi per lapis. Pakai
+`sidik_jari_kode` di report.json (frame statis, gerakan kecil halus,
+dissolve bertahap, lompatan besar) untuk skor dugaan
+Python/Pillow-ffmpeg vs Remotion vs editor manual, selalu dengan alasan
+dan catatan bahwa metadata platform sudah dibuang.
